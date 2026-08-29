@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scope-Creep Change-Order Estimator</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Swapped out html2pdf for direct access to html2canvas and jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .toast-enter {
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        .toast-enter-active {
+            transform: translateY(0);
+            opacity: 1;
+            transition: all 300ms ease-out;
+        }
+        .toast-exit {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        .toast-exit-active {
+            transform: translateY(100%);
+            opacity: 0;
+            transition: all 300ms ease-in;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded bg-brand-500 text-white flex items-center justify-center font-bold shadow-sm">
+                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                </div>
+                <h1 class="font-bold text-xl text-slate-900 tracking-tight">Scope Shield</h1>
+            </div>
+            <div class="text-sm text-slate-500 hidden sm:block font-medium">
+                Freelance Change-Order Estimator
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
+        
+        <div class="w-full lg:w-1/3 flex flex-col gap-6">
+            
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <h2 class="text-lg font-semibold mb-4 border-b border-slate-100 pb-2">Project Details</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label for="hourlyRate" class="block text-sm font-medium text-slate-700 mb-1">Your Hourly Rate</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <span class="text-slate-400 sm:text-sm">$</span>
+                            </div>
+                            <input type="number" id="hourlyRate" class="pl-7 block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:text-sm border p-2" placeholder="85.00" value="85">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="clientName" class="block text-sm font-medium text-slate-700 mb-1">Client / Project Name</label>
+                        <input type="text" id="clientName" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:text-sm border p-2" placeholder="e.g. Acme Corp Website">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <h2 class="text-lg font-semibold mb-4 border-b border-slate-100 pb-2">The "Quick Tweak"</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label for="requestName" class="block text-sm font-medium text-slate-700 mb-1">Request Title</label>
+                        <input type="text" id="requestName" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:text-sm border p-2" placeholder="e.g. Add custom filters to dashboard">
+                    </div>
+
+                    <div>
+                        <label for="rawHours" class="block text-sm font-medium text-slate-700 mb-1">Raw Development Hours</label>
+                        <p class="text-xs text-slate-500 mb-2">Estimated time for just coding/designing, ignoring setup or testing.</p>
+                        <input type="number" id="rawHours" step="0.5" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:text-sm border p-2" placeholder="2.5" value="2">
+                    </div>
+
+                    <div>
+                        <label for="complexity" class="block text-sm font-medium text-slate-700 mb-1">Complexity / Risk Level</label>
+                        <p class="text-xs text-slate-500 mb-2">Calculates testing, context-switching, and admin overhead.</p>
+                        <select id="complexity" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:text-sm border p-2 bg-white">
+                            <option value="low">Low (Early stage, isolated feature)</option>
+                            <option value="medium" selected>Medium (Mid-project, touches existing logic)</option>
+                            <option value="high">High (Late stage, complex regression risks)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="description" class="block text-sm font-medium text-slate-700 mb-1">Detailed Description (Optional)</label>
+                        <textarea id="description" rows="3" class="block w-full rounded-md border-slate-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:text-sm border p-2" placeholder="Client wants to add multi-select category filters..."></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-800">
+                <p><i class="fa-solid fa-lightbulb text-blue-500 mr-2"></i> <strong>Why use this?</strong> A simple "2-hour" tweak often requires 1hr of setup, 1hr of testing, and 30m of admin. This tool calculates the <em>real</em> cost so you don't work for free.</p>
+            </div>
+
+        </div>
+
+        <div class="w-full lg:w-2/3 flex flex-col">
+            
+            <!-- Action Bar -->
+            <div class="mb-4 flex flex-wrap justify-end gap-3 w-full">
+                <button id="copyEmailBtn" class="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-300 rounded-lg shadow-sm text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors w-full sm:w-auto justify-center">
+                    <i class="fa-regular fa-copy"></i> Copy as Email
+                </button>
+                <button id="printBtn" class="flex items-center gap-2 px-4 py-2.5 bg-brand-600 text-white rounded-lg shadow-sm text-sm font-medium hover:bg-brand-700 transition-colors w-full sm:w-auto justify-center">
+                    <i class="fa-solid fa-file-pdf"></i> Export PDF
+                </button>
+            </div>
+
+            <!-- The Formal Document (Container for html2pdf) -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <!-- Inner padding wrapper for PDF generation -->
+                <div id="documentPreview" class="p-8 sm:p-12 relative bg-white">
+                    
+                    <!-- Document Header -->
+                    <div class="flex justify-between items-start border-b-2 border-slate-800 pb-6 mb-8">
+                        <div>
+                            <h1 class="text-3xl font-bold text-slate-900 uppercase tracking-wider mb-2">Change Order</h1>
+                            <p class="text-slate-500 font-medium" id="docDate">Date: --</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-bold text-slate-900 text-lg" id="docClientName">Client Name</p>
+                            <p class="text-slate-500 text-sm mt-1">Scope Modification Estimate</p>
+                        </div>
+                    </div>
+
+                    <!-- Request Summary -->
+                    <div class="mb-8">
+                        <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-2">Requested Modification</h3>
+                        <p class="text-xl font-semibold text-slate-900 mb-2" id="docRequestName">Modification Title</p>
+                        <p class="text-slate-600 leading-relaxed whitespace-pre-wrap" id="docDescription">Description of the change requested will appear here.</p>
+                    </div>
+
+                    <!-- Breakdown Table -->
+                    <div class="mb-8">
+                        <h3 class="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4">Itemized Time & Cost Breakdown</h3>
+                        
+                        <div class="overflow-hidden border border-slate-200 rounded-lg">
+                            <table class="w-full text-left border-collapse bg-white">
+                                <thead class="bg-slate-50">
+                                    <tr class="border-b border-slate-200 text-sm">
+                                        <th class="py-3 px-4 font-semibold text-slate-900 w-1/2">Phase / Task</th>
+                                        <th class="py-3 px-4 font-semibold text-slate-900 text-right">Est. Hours</th>
+                                        <th class="py-3 px-4 font-semibold text-slate-900 text-right">Rate</th>
+                                        <th class="py-3 px-4 font-semibold text-slate-900 text-right">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-sm divide-y divide-slate-100" id="breakdownTableBody">
+                                    <!-- Rows will be injected here by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Totals Section -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mt-12 bg-slate-50 p-6 rounded-lg border border-slate-200">
+                        <div class="mb-4 sm:mb-0">
+                            <h4 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-1">Timeline Impact</h4>
+                            <p class="text-slate-800">
+                                <span class="font-semibold text-lg" id="docTotalHours">0.00</span> total working hours added.
+                            </p>
+                            <p class="text-xs text-slate-500 mt-1">*May delay current project milestones.</p>
+                        </div>
+                        
+                        <div class="text-right w-full sm:w-auto">
+                            <div class="flex justify-between sm:justify-end items-center gap-8 mb-2">
+                                <span class="text-slate-600">Subtotal:</span>
+                                <span class="text-slate-800 font-medium" id="docSubtotal">$0.00</span>
+                            </div>
+                            <div class="flex justify-between sm:justify-end items-center gap-8 border-t border-slate-200 pt-2 mt-2">
+                                <span class="text-slate-900 font-bold text-lg uppercase tracking-wide">Total Cost:</span>
+                                <span class="text-brand-600 font-bold text-2xl" id="docTotalCost">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer Notes -->
+                    <div class="mt-16 pt-8 border-t border-slate-200 text-xs text-slate-500 space-y-3 leading-relaxed">
+                        <p><strong>Authorization:</strong> Please reply to the accompanying communication with your approval to proceed with this change order. Work on this specific modification will begin upon approval.</p>
+                        <p><strong>Note:</strong> This is an estimate based on the current understanding of the request. If significant unforeseen complexities arise during implementation, you will be notified before further charges are incurred.</p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // Data Configuration (The secret sauce of the app)
+        const complexityMultipliers = {
+            low: {
+                contextSwitchHours: 0.5, 
+                testingMultiplier: 0.20, // 20% of raw dev time
+                adminMultiplier: 0.10,    // 10% of raw dev time for PM/Comms
+                label: "Low (Isolated Change)"
+            },
+            medium: {
+                contextSwitchHours: 1.0,
+                testingMultiplier: 0.50, // 50%
+                adminMultiplier: 0.20,
+                label: "Medium (Integrated Change)"
+            },
+            high: {
+                contextSwitchHours: 2.0,
+                testingMultiplier: 1.00, // 100% - requires full regression
+                adminMultiplier: 0.30,
+                label: "High (Complex/Systemic Change)"
+            }
+        };
+
+        // Application State
+        let currentEstimate = {
+            rate: 0,
+            rawHours: 0,
+            complexityKey: 'medium',
+            clientName: '',
+            requestName: '',
+            description: '',
+            
+            // Calculated fields
+            items: [],
+            totalHours: 0,
+            totalCost: 0
+        };
+
+        // DOM Elements mapping
+        const inputs = {
+            hourlyRate: document.getElementById('hourlyRate'),
+            clientName: document.getElementById('clientName'),
+            requestName: document.getElementById('requestName'),
+            rawHours: document.getElementById('rawHours'),
+            complexity: document.getElementById('complexity'),
+            description: document.getElementById('description')
+        };
+
+        const outputs = {
+            docDate: document.getElementById('docDate'),
+            docClientName: document.getElementById('docClientName'),
+            docRequestName: document.getElementById('docRequestName'),
+            docDescription: document.getElementById('docDescription'),
+            breakdownTableBody: document.getElementById('breakdownTableBody'),
+            docTotalHours: document.getElementById('docTotalHours'),
+            docSubtotal: document.getElementById('docSubtotal'),
+            docTotalCost: document.getElementById('docTotalCost')
+        };
+
+        function calculateEstimate() {
+            // 1. Gather inputs from form
+            currentEstimate.rate = parseFloat(inputs.hourlyRate.value) || 0;
+            currentEstimate.rawHours = parseFloat(inputs.rawHours.value) || 0;
+            currentEstimate.complexityKey = inputs.complexity.value;
+            currentEstimate.clientName = inputs.clientName.value || '[Client Name]';
+            currentEstimate.requestName = inputs.requestName.value || 'Untitled Modification';
+            currentEstimate.description = inputs.description.value;
+
+            const config = complexityMultipliers[currentEstimate.complexityKey];
+            const rate = currentEstimate.rate;
+            const rawHrs = currentEstimate.rawHours;
+
+            // 2. Calculate time components based on multipliers
+            const devHours = rawHrs;
+            const contextHours = config.contextSwitchHours;
+            const testHours = rawHrs * config.testingMultiplier;
+            const adminHours = rawHrs * config.adminMultiplier;
+
+            // 3. Build itemized breakdown list
+            currentEstimate.items = [
+                {
+                    phase: "Core Development",
+                    desc: "Direct implementation of the requested changes.",
+                    hours: devHours,
+                    cost: devHours * rate
+                },
+                {
+                    phase: "Context Switching & Setup",
+                    desc: "Branch management, environment setup, and code familiarization.",
+                    hours: contextHours,
+                    cost: contextHours * rate
+                },
+                {
+                    phase: "Testing & Regression",
+                    desc: `QA testing to ensure new changes don't break existing functionality (${(config.testingMultiplier * 100).toFixed(0)}% coefficient).`,
+                    hours: testHours,
+                    cost: testHours * rate
+                },
+                {
+                    phase: "Project Management & Admin",
+                    desc: "Communication, documentation updates, and deployment preparation.",
+                    hours: adminHours,
+                    cost: adminHours * rate
+                }
+            ];
+
+            // Filter out items with 0 hours to keep the invoice clean
+            currentEstimate.items = currentEstimate.items.filter(item => item.hours > 0);
+
+            // 4. Calculate final totals
+            currentEstimate.totalHours = currentEstimate.items.reduce((sum, item) => sum + item.hours, 0);
+            currentEstimate.totalCost = currentEstimate.items.reduce((sum, item) => sum + item.cost, 0);
+
+            // 5. Update the UI
+            renderDocument();
+        }
+
+        // Formatter utilities
+        const formatCurrency = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+        const formatHours = (val) => val.toFixed(2);
+        
+        function renderDocument() {
+            // Set Date
+            const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            outputs.docDate.textContent = `Date: ${today}`;
+
+            // Set Text fields
+            outputs.docClientName.textContent = currentEstimate.clientName;
+            outputs.docRequestName.textContent = currentEstimate.requestName;
+            
+            if (currentEstimate.description.trim() === '') {
+                outputs.docDescription.innerHTML = '<span class="italic text-slate-400">No detailed description provided.</span>';
+            } else {
+                outputs.docDescription.textContent = currentEstimate.description;
+            }
+
+            // Render Table Rows
+            outputs.breakdownTableBody.innerHTML = '';
+            currentEstimate.items.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-4 px-4 border-b border-slate-100 pr-4">
+                        <div class="font-medium text-slate-900">${item.phase}</div>
+                        <div class="text-xs text-slate-500 mt-1 leading-relaxed max-w-md">${item.desc}</div>
+                    </td>
+                    <td class="py-4 px-4 border-b border-slate-100 text-right align-top font-mono text-slate-700">${formatHours(item.hours)}h</td>
+                    <td class="py-4 px-4 border-b border-slate-100 text-right align-top font-mono text-slate-700">${formatCurrency(currentEstimate.rate)}/h</td>
+                    <td class="py-4 px-4 border-b border-slate-100 text-right align-top font-mono font-medium text-slate-900 bg-slate-50/50">${formatCurrency(item.cost)}</td>
+                `;
+                outputs.breakdownTableBody.appendChild(tr);
+            });
+
+            // Render Totals
+            outputs.docTotalHours.textContent = formatHours(currentEstimate.totalHours);
+            outputs.docSubtotal.textContent = formatCurrency(currentEstimate.totalCost);
+            outputs.docTotalCost.textContent = formatCurrency(currentEstimate.totalCost);
+        }
+
+        function generateEmailText() {
+            let text = `Hi ${currentEstimate.clientName !== '[Client Name]' && currentEstimate.clientName ? currentEstimate.clientName : 'there'},\n\n`;
+            text += `Regarding the recent request to: "${currentEstimate.requestName}", I've put together a quick breakdown of the scope adjustment.\n\n`;
+            
+            if (currentEstimate.description) {
+                text += `Details: ${currentEstimate.description}\n\n`;
+            }
+
+            text += `While the raw development time is estimated at ${formatHours(currentEstimate.rawHours)} hours, we must factor in the necessary setup, testing, and integration to ensure quality. Based on the ${complexityMultipliers[currentEstimate.complexityKey].label.toLowerCase()} nature of this change, here is the full estimate:\n\n`;
+
+            text += `--- ESTIMATE BREAKDOWN ---\n`;
+            currentEstimate.items.forEach(item => {
+                text += `- ${item.phase}: ${formatHours(item.hours)}h (${formatCurrency(item.cost)})\n`;
+                text += `  (${item.desc})\n`;
+            });
+            text += `--------------------------\n`;
+            text += `Total Hours Added: ${formatHours(currentEstimate.totalHours)}h\n`;
+            text += `Total Cost: ${formatCurrency(currentEstimate.totalCost)}\n\n`;
+
+            text += `If you'd like to proceed with this addition to the scope, please just reply to confirm and I'll get started.\n\n`;
+            text += `Best regards,\n[Your Name]`;
+
+            return text;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast-enter px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 ${
+                type === 'success' ? 'bg-slate-800 text-white' : 'bg-red-100 text-red-800 border border-red-200'
+            }`;
+            
+            const icon = type === 'success' ? '<i class="fa-solid fa-check-circle text-brand-400"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>';
+            toast.innerHTML = `${icon} ${message}`;
+            
+            document.getElementById('toastContainer').appendChild(toast);
+            
+            // Trigger animation
+            requestAnimationFrame(() => {
+                toast.classList.remove('toast-enter');
+                toast.classList.add('toast-enter-active');
+            });
+
+            setTimeout(() => {
+                toast.classList.remove('toast-enter-active');
+                toast.classList.add('toast-exit');
+                requestAnimationFrame(() => {
+                    toast.classList.add('toast-exit-active');
+                });
+                
+                setTimeout(() => toast.remove(), 300); // Wait for exit animation
+            }, 3000);
+        }
+
+        // Bind input events to live calculation
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', calculateEstimate);
+            if(input.tagName === 'SELECT') {
+                input.addEventListener('change', calculateEstimate);
+            }
+        });
+
+        // Copy Email Logic
+        document.getElementById('copyEmailBtn').addEventListener('click', () => {
+            const emailText = generateEmailText();
+            
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(emailText)
+                    .then(() => showToast('Email draft copied to clipboard!'))
+                    .catch(() => fallbackCopyTextToClipboard(emailText));
+            } else {
+                fallbackCopyTextToClipboard(emailText);
+            }
+        });
+
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                if(document.execCommand('copy')) {
+                    showToast('Email draft copied to clipboard!');
+                } else {
+                    showToast('Failed to copy. Please copy manually.', 'error');
+                }
+            } catch (err) {
+                showToast('Failed to copy. Please copy manually.', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // PDF Export Logic using direct html2canvas -> jsPDF (Single Unbroken Page)
+        document.getElementById('printBtn').addEventListener('click', async function() {
+            // Visual feedback
+            const originalText = this.innerHTML;
+            this.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...';
+            this.disabled = true;
+
+            const element = document.getElementById('documentPreview');
+            
+            // Define a clean filename
+            let fileName = 'Change_Order';
+            if (currentEstimate.clientName && currentEstimate.clientName !== '[Client Name]') {
+                fileName += `_${currentEstimate.clientName.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
+            }
+            fileName += '.pdf';
+
+            // Temporarily lock the element's width to prevent responsive wrapping
+            const originalStyle = element.getAttribute('style') || '';
+            element.style.width = '800px';
+            element.style.maxWidth = '800px';
+            element.style.margin = '0';
+
+            try {
+                // 1. Take a perfect high-res screenshot of the element
+                const canvas = await html2canvas(element, {
+                    scale: 2, // High resolution for clear text
+                    useCORS: true,
+                    logging: false,
+                    windowWidth: 800 // Force standard desktop layout context
+                });
+
+                const imgData = canvas.toDataURL('image/jpeg', 1.0);
+
+                // 2. Create a PDF with dimensions exactly matching the canvas.
+                // This guarantees EVERYTHING stays on 1 continuous page. No cuts!
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+                    unit: 'px',
+                    format: [canvas.width, canvas.height]
+                });
+
+                // 3. Drop the image into the PDF
+                pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
+                pdf.save(fileName);
+                
+                showToast('PDF downloaded successfully!');
+            } catch (err) {
+                console.error('Export error:', err);
+                showToast('Error generating PDF.', 'error');
+            } finally {
+                // Restore original styles
+                element.setAttribute('style', originalStyle);
+                this.innerHTML = originalText;
+                this.disabled = false;
+            }
+        });
+
+        // Initialize app on load
+        window.addEventListener('DOMContentLoaded', () => {
+            calculateEstimate();
+        });
+
+    </script>
+</body>
+</html>
